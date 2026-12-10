@@ -49,6 +49,7 @@ export interface SchedulingConstraints {
   cycleStartDay: number; // Default 21
   minRestHours: number; // Default 11
   maxConsecutiveWorkDays: number; // Default 6
+  maxConsecutiveWorkHours: number; // Default 48 (6 days x 8h)
   maxConsecutiveNightShifts: number; // Default 4
   offDaysMode: 'auto' | 'fixed';
   fixedOffDays: number;
@@ -91,7 +92,7 @@ export interface CycleDay {
 export interface ValidationIssue {
   id: string;
   severity: 'error' | 'warning';
-  type: 'understaffed' | 'overstaffed' | 'rest_interval' | 'consecutive_days' | 'consecutive_nights' | 'excluded_shift' | 'pre_request_violated' | 'pair_mismatch';
+  type: 'understaffed' | 'overstaffed' | 'rest_interval' | 'consecutive_days' | 'consecutive_hours' | 'consecutive_nights' | 'excluded_shift' | 'pre_request_violated' | 'pair_mismatch';
   date?: string;
   nurseId?: string;
   message: string;

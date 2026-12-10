@@ -14,7 +14,7 @@ import type {
   SubstitutionRule,
 } from '../types/schedule';
 
-const STORAGE_KEY = 'cgmh_nurse_shift_scheduler_v2';
+const STORAGE_KEY = 'cgmh_nurse_shift_scheduler_v3';
 
 export interface PersistedState {
   shifts: ShiftDefinition[];

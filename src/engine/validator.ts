@@ -45,9 +45,11 @@ export function evaluateDayCoverage(
 
     actual[shift.code] = (actual[shift.code] || 0) + 1;
 
-    // Group fractional support shifts like E025 into their parent category or code if needed
+    // Group fractional support shifts like D025 / E025 into their parent code
     if (shift.code === 'E025') {
       effective['E'] = (effective['E'] || 0) + shift.fteWeight;
+    } else if (shift.code === 'D025') {
+      effective['D'] = (effective['D'] || 0) + shift.fteWeight;
     } else {
       effective[shift.code] = (effective[shift.code] || 0) + shift.fteWeight;
     }
@@ -174,6 +176,7 @@ export function validateSchedule(
     };
 
     let consecutiveWork = 0;
+    let consecutiveHours = 0;
     let consecutiveNight = 0;
 
     for (let i = 0; i < days.length; i++) {
@@ -202,6 +205,7 @@ export function validateSchedule(
           stats.offDays += 1;
         }
         consecutiveWork = 0;
+        consecutiveHours = 0;
         consecutiveNight = 0;
         continue;
       }
@@ -228,6 +232,7 @@ export function validateSchedule(
       }
 
       consecutiveWork += 1;
+      consecutiveHours += shift.hours;
       if (!day.isPrevCycle && consecutiveWork > constraints.maxConsecutiveWorkDays) {
         issues.push({
           id: `consec-${nurse.id}-${day.date}`,
@@ -236,6 +241,16 @@ export function validateSchedule(
           date: day.date,
           nurseId: nurse.id,
           message: `${nurse.name} 至 ${day.month}/${day.dayOfMonth} 已連續上班 ${consecutiveWork} 天（上限 ${constraints.maxConsecutiveWorkDays} 天）`,
+        });
+      }
+      if (!day.isPrevCycle && consecutiveHours > constraints.maxConsecutiveWorkHours) {
+        issues.push({
+          id: `consec-hrs-${nurse.id}-${day.date}`,
+          severity: 'error',
+          type: 'consecutive_hours',
+          date: day.date,
+          nurseId: nurse.id,
+          message: `${nurse.name} 至 ${day.month}/${day.dayOfMonth} 連續上班累積已達 ${consecutiveHours} 小時（上限 ${constraints.maxConsecutiveWorkHours} 小時）`,
         });
       }
 

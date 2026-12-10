@@ -56,6 +56,11 @@ function buildShiftSlotsForDay(
         if (locked025 === 0) {
           slots.push('E025');
         }
+      } else if (code === 'D' && shiftsByCode['D025']) {
+        const lockedD025 = lockedCounts['D025'] || 0;
+        if (lockedD025 === 0) {
+          slots.push('D025');
+        }
       } else {
         // Fallback: round up if no fractional support shift exists
         slots.push(code);
@@ -112,6 +117,36 @@ function getConsecutiveWorkIfAssigned(
   return count;
 }
 
+function getConsecutiveHoursIfAssigned(
+  nurseId: string,
+  dayIndex: number,
+  candidateHours: number,
+  days: CycleDay[],
+  grid: ScheduleGrid,
+  shiftsByCode: Record<string, ShiftDefinition>
+): number {
+  let hours = candidateHours;
+  for (let i = dayIndex - 1; i >= 0; i--) {
+    const cell = grid[cellKey(nurseId, days[i].date)];
+    const s = cell?.shiftCode ? shiftsByCode[cell.shiftCode] : undefined;
+    if (s && s.isWork) {
+      hours += s.hours;
+    } else {
+      break;
+    }
+  }
+  for (let i = dayIndex + 1; i < days.length; i++) {
+    const cell = grid[cellKey(nurseId, days[i].date)];
+    const s = cell?.shiftCode ? shiftsByCode[cell.shiftCode] : undefined;
+    if (s && s.isWork) {
+      hours += s.hours;
+    } else {
+      break;
+    }
+  }
+  return hours;
+}
+
 function getConsecutiveNightIfAssigned(
   nurseId: string,
   dayIndex: number,
@@ -148,8 +183,7 @@ function canAssignShift(
   days: CycleDay[],
   grid: ScheduleGrid,
   shiftsByCode: Record<string, ShiftDefinition>,
-  constraints: SchedulingConstraints,
-  allowRelaxedConsecutive = false
+  constraints: SchedulingConstraints
 ): boolean {
   const day = days[dayIndex];
   const existing = grid[cellKey(nurse.id, day.date)];
@@ -182,18 +216,31 @@ function canAssignShift(
     }
   }
 
-  const maxConsec = allowRelaxedConsecutive
-    ? constraints.maxConsecutiveWorkDays + 1
-    : constraints.maxConsecutiveWorkDays;
-  if (getConsecutiveWorkIfAssigned(nurse.id, dayIndex, days, grid, shiftsByCode) > maxConsec) {
+  if (
+    getConsecutiveWorkIfAssigned(nurse.id, dayIndex, days, grid, shiftsByCode) >
+    constraints.maxConsecutiveWorkDays
+  ) {
+    return false;
+  }
+
+  if (
+    getConsecutiveHoursIfAssigned(
+      nurse.id,
+      dayIndex,
+      candidateShift.hours,
+      days,
+      grid,
+      shiftsByCode
+    ) > constraints.maxConsecutiveWorkHours
+  ) {
     return false;
   }
 
   if (candidateShift.category === 'night') {
-    const maxNight = allowRelaxedConsecutive
-      ? constraints.maxConsecutiveNightShifts + 1
-      : constraints.maxConsecutiveNightShifts;
-    if (getConsecutiveNightIfAssigned(nurse.id, dayIndex, days, grid, shiftsByCode) > maxNight) {
+    if (
+      getConsecutiveNightIfAssigned(nurse.id, dayIndex, days, grid, shiftsByCode) >
+      constraints.maxConsecutiveNightShifts
+    ) {
       return false;
     }
   }
@@ -363,7 +410,7 @@ export function runAutoSchedule(
 
     for (const shiftCode of slots) {
       const eligible = activeNurses.filter((n) =>
-        canAssignShift(n, shiftCode, dayIndex, days, grid, shiftsByCode, constraints, false)
+        canAssignShift(n, shiftCode, dayIndex, days, grid, shiftsByCode, constraints)
       );
 
       if (eligible.length === 0) {
@@ -428,10 +475,10 @@ export function runAutoSchedule(
         if (!matchingRule) continue;
 
         const eligA = activeNurses.filter((n) =>
-          canAssignShift(n, matchingRule.shiftA, dayIndex, days, grid, shiftsByCode, constraints, false)
+          canAssignShift(n, matchingRule.shiftA, dayIndex, days, grid, shiftsByCode, constraints)
         );
         const eligB = activeNurses.filter((n) =>
-          canAssignShift(n, matchingRule.shiftB, dayIndex, days, grid, shiftsByCode, constraints, false)
+          canAssignShift(n, matchingRule.shiftB, dayIndex, days, grid, shiftsByCode, constraints)
         );
 
         const nurseA = eligA[0];
@@ -458,23 +505,8 @@ export function runAutoSchedule(
       }
     }
 
-    // Last-resort fallback with relaxed consecutive days if still short
-    for (const shiftCode of unassignedSlots) {
-      const eligible = activeNurses.filter((n) =>
-        canAssignShift(n, shiftCode, dayIndex, days, grid, shiftsByCode, constraints, true)
-      );
-      if (eligible.length > 0) {
-        const chosen = eligible[0];
-        grid[cellKey(chosen.id, day.date)] = {
-          shiftCode,
-          isPreRequest: false,
-          isLocked: false,
-        };
-        trackers[chosen.id].workDays += 1;
-        trackers[chosen.id].shiftCounts[shiftCode] =
-          (trackers[chosen.id].shiftCounts[shiftCode] || 0) + 1;
-      }
-    }
+    // Note: Strict hard limit on maxConsecutiveWorkDays & maxConsecutiveWorkHours (no relaxed fallback)
+    void unassignedSlots;
 
     // Fill remaining unassigned nurses on this day with OFF
     for (const nurse of activeNurses) {

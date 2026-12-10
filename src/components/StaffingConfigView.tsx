@@ -312,6 +312,24 @@ export const StaffingConfigView: React.FC<StaffingConfigViewProps> = ({
           </label>
 
           <label className="block">
+            <span className="text-slate-700 font-medium">最大連續累積工時（小時）</span>
+            <input
+              type="number"
+              min="8"
+              max="96"
+              step="4"
+              value={constraints.maxConsecutiveWorkHours}
+              onChange={(e) =>
+                onChangeConstraints({
+                  ...constraints,
+                  maxConsecutiveWorkHours: parseInt(e.target.value, 10) || 48,
+                })
+              }
+              className="mt-1 w-full px-3 py-1.5 border border-slate-300 rounded-lg"
+            />
+          </label>
+
+          <label className="block">
             <span className="text-slate-700 font-medium">建議最大連續夜班天數</span>
             <input
               type="number"

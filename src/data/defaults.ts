@@ -75,6 +75,18 @@ export const DEFAULT_SHIFTS: ShiftDefinition[] = [
     isWork: true,
   },
   {
+    code: 'D025',
+    name: '白班0.25支援',
+    shortLabel: '白.25',
+    startTime: '08:00',
+    endTime: '10:00',
+    hours: 2,
+    fteWeight: 0.25,
+    category: 'day',
+    color: 'sky',
+    isWork: true,
+  },
+  {
     code: 'DB',
     name: 'DB班',
     shortLabel: 'DB',
@@ -168,8 +180,8 @@ export const DEFAULT_STAFFING_REQUIREMENTS: StaffingRequirements = {
     N: 1,
   },
   saturday: {
-    D: 2,
-    E: 1.25,
+    D: 2.25,
+    E: 1,
     N: 1,
   },
   sunday: {
@@ -210,6 +222,7 @@ export const DEFAULT_CONSTRAINTS: SchedulingConstraints = {
   cycleStartDay: 21,
   minRestHours: 11,
   maxConsecutiveWorkDays: 6,
+  maxConsecutiveWorkHours: 48,
   maxConsecutiveNightShifts: 4,
   offDaysMode: 'auto',
   fixedOffDays: 9,
