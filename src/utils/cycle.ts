@@ -31,7 +31,7 @@ export function generateCycleDays(
   month: number,
   cycleStartDay = 21,
   nationalHolidays: string[] = [],
-  prevCycleDaysCount = 5
+  prevCycleDaysCount = 6
 ): CycleDay[] {
   const holidaySet = new Set(nationalHolidays);
   const startDate = new Date(year, month - 1, cycleStartDay);

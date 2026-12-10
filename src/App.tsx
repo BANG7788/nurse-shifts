@@ -51,7 +51,7 @@ export function App() {
         cycleYearMonth.month,
         persisted.constraints.cycleStartDay,
         persisted.constraints.nationalHolidays,
-        5
+        6
       ),
     [
       cycleYearMonth.year,
@@ -229,7 +229,7 @@ export function App() {
               </div>
               <div className="text-[11px] text-slate-500">
                 {firstDay?.month}/{firstDay?.dayOfMonth} ～ {lastDay?.month}/
-                {lastDay?.dayOfMonth}（共 {currentCycleDays.length} 天・含上期前5天・建議休{' '}
+                {lastDay?.dayOfMonth}（共 {currentCycleDays.length} 天・含上期前6天・建議休{' '}
                 {persisted.constraints.offDaysMode === 'fixed'
                   ? persisted.constraints.fixedOffDays
                   : defaultOffCount}{' '}

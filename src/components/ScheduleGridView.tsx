@@ -278,7 +278,7 @@ export const ScheduleGridView: React.FC<ScheduleGridViewProps> = ({
                       onClick={() => !d.isPrevCycle && onToggleHoliday(d.date)}
                       title={
                         d.isPrevCycle
-                          ? `${d.date}（上期最後5天參考，可手動填入班別以利銜接）`
+                          ? `${d.date}（上期最後6天參考，可手動填入班別以利銜接）`
                           : `${d.date}（點擊切換國定假日）`
                       }
                       className={`px-1 py-1.5 text-center font-medium border-r border-slate-200 min-w-[42px] select-none transition ${
