@@ -125,6 +125,8 @@ export function validateSchedule(
     );
     dailySummaries[day.date] = summary;
 
+    if (day.isPrevCycle) continue;
+
     for (const [code, reqCount] of Object.entries(summary.required)) {
       if (reqCount <= 0) continue;
       const eff = summary.effective[code] || 0;
@@ -180,8 +182,10 @@ export function validateSchedule(
       const shift = cell?.shiftCode ? shiftsByCode[cell.shiftCode] : undefined;
 
       if (cell?.isPreRequest) {
-        stats.preRequestOffDays += 1;
-        if (shift && shift.isWork) {
+        if (!day.isPrevCycle) {
+          stats.preRequestOffDays += 1;
+        }
+        if (shift && shift.isWork && !day.isPrevCycle) {
           issues.push({
             id: `prereq-${nurse.id}-${day.date}`,
             severity: 'error',
@@ -194,7 +198,7 @@ export function validateSchedule(
       }
 
       if (!shift || !shift.isWork) {
-        if (shift && shift.code === 'OFF') {
+        if (!day.isPrevCycle && shift && shift.code === 'OFF') {
           stats.offDays += 1;
         }
         consecutiveWork = 0;
@@ -203,14 +207,16 @@ export function validateSchedule(
       }
 
       // Working shift
-      stats.workDays += 1;
-      stats.totalHours += shift.hours;
-      stats.shiftCounts[shift.code] = (stats.shiftCounts[shift.code] || 0) + 1;
-      if (day.dayOfWeek === 0 || day.dayOfWeek === 6 || day.isHoliday) {
-        stats.weekendWorkDays += 1;
+      if (!day.isPrevCycle) {
+        stats.workDays += 1;
+        stats.totalHours += shift.hours;
+        stats.shiftCounts[shift.code] = (stats.shiftCounts[shift.code] || 0) + 1;
+        if (day.dayOfWeek === 0 || day.dayOfWeek === 6 || day.isHoliday) {
+          stats.weekendWorkDays += 1;
+        }
       }
 
-      if (nurse.excludedShifts.includes(shift.code)) {
+      if (!day.isPrevCycle && nurse.excludedShifts.includes(shift.code)) {
         issues.push({
           id: `excl-${nurse.id}-${day.date}`,
           severity: 'error',
@@ -222,7 +228,7 @@ export function validateSchedule(
       }
 
       consecutiveWork += 1;
-      if (consecutiveWork > constraints.maxConsecutiveWorkDays) {
+      if (!day.isPrevCycle && consecutiveWork > constraints.maxConsecutiveWorkDays) {
         issues.push({
           id: `consec-${nurse.id}-${day.date}`,
           severity: 'error',
@@ -235,7 +241,7 @@ export function validateSchedule(
 
       if (shift.category === 'night') {
         consecutiveNight += 1;
-        if (consecutiveNight > constraints.maxConsecutiveNightShifts) {
+        if (!day.isPrevCycle && consecutiveNight > constraints.maxConsecutiveNightShifts) {
           issues.push({
             id: `night-${nurse.id}-${day.date}`,
             severity: 'warning',
@@ -250,7 +256,7 @@ export function validateSchedule(
       }
 
       // Check 11h rest interval with previous day
-      if (i > 0) {
+      if (i > 0 && !day.isPrevCycle) {
         const prevDay = days[i - 1];
         const prevCell = grid[cellKey(nurse.id, prevDay.date)];
         const prevShift = prevCell?.shiftCode

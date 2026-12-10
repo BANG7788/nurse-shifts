@@ -85,6 +85,7 @@ export interface CycleDay {
   dayLabel: string; // '日', '一', ...
   dayType: DayType;
   isHoliday: boolean;
+  isPrevCycle?: boolean; // Last N days of previous cycle shown for continuity
 }
 
 export interface ValidationIssue {

@@ -275,11 +275,13 @@ export function runAutoSchedule(
   const grid: ScheduleGrid = {};
   const trackers: Record<string, NurseTracker> = {};
 
+  const currentCycleDaysCount = days.filter((d) => !d.isPrevCycle).length;
+
   for (const nurse of activeNurses) {
     const targetOff = getTargetOffDays(days, constraints, nurse.targetOffDays);
     trackers[nurse.id] = {
       nurse,
-      targetWorkDays: Math.max(0, days.length - targetOff),
+      targetWorkDays: Math.max(0, currentCycleDaysCount - targetOff),
       workDays: 0,
       weekendDays: 0,
       shiftCounts: {},
@@ -288,6 +290,14 @@ export function runAutoSchedule(
     for (const day of days) {
       const key = cellKey(nurse.id, day.date);
       const existing = currentGrid[key];
+
+      if (day.isPrevCycle) {
+        // Keep previous cycle carryover days as read-only context
+        if (existing) {
+          grid[key] = { ...existing };
+        }
+        continue;
+      }
 
       if (existing?.isPreRequest && constraints.prioritizePreRequests) {
         grid[key] = {
@@ -316,9 +326,10 @@ export function runAutoSchedule(
     }
   }
 
-  // Assign day by day
+  // Assign day by day (skipping previous-cycle reference days)
   for (let dayIndex = 0; dayIndex < days.length; dayIndex++) {
     const day = days[dayIndex];
+    if (day.isPrevCycle) continue;
     const required = getEffectiveRequirementsForDay(day, staffing);
 
     // Count locked work shifts on this day

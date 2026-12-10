@@ -268,23 +268,40 @@ export const ScheduleGridView: React.FC<ScheduleGridViewProps> = ({
                 <th className="sticky left-0 z-20 bg-slate-100 px-3 py-2 text-left font-semibold text-slate-700 border-r border-slate-200 min-w-[120px]">
                   護理師
                 </th>
-                {days.map((d) => {
+                {days.map((d, idx) => {
                   const isWeekend = d.dayOfWeek === 0 || d.dayOfWeek === 6 || d.isHoliday;
+                  const isPrevBoundary =
+                    d.isPrevCycle && !days[idx + 1]?.isPrevCycle;
                   return (
                     <th
                       key={d.date}
-                      onClick={() => onToggleHoliday(d.date)}
-                      title={`${d.date}（點擊切換國定假日）`}
-                      className={`px-1 py-1.5 text-center font-medium border-r border-slate-200 min-w-[42px] cursor-pointer select-none transition hover:bg-slate-200/70 ${
-                        isWeekend ? 'bg-rose-50/90 text-rose-700' : 'text-slate-700'
+                      onClick={() => !d.isPrevCycle && onToggleHoliday(d.date)}
+                      title={
+                        d.isPrevCycle
+                          ? `${d.date}（上期最後5天參考，可手動填入班別以利銜接）`
+                          : `${d.date}（點擊切換國定假日）`
+                      }
+                      className={`px-1 py-1.5 text-center font-medium border-r border-slate-200 min-w-[42px] select-none transition ${
+                        isPrevBoundary ? 'border-r-2 border-r-teal-600' : ''
+                      } ${
+                        d.isPrevCycle
+                          ? 'bg-slate-200/80 text-slate-600'
+                          : isWeekend
+                            ? 'bg-rose-50/90 text-rose-700 cursor-pointer hover:bg-slate-200/70'
+                            : 'text-slate-700 cursor-pointer hover:bg-slate-200/70'
                       }`}
                     >
+                      {d.isPrevCycle && (
+                        <div className="text-[8px] font-bold text-slate-500 leading-none mb-0.5">
+                          上期
+                        </div>
+                      )}
                       <div className="text-[11px] leading-tight">
                         {d.month}/{d.dayOfMonth}
                       </div>
                       <div className="text-[10px] font-bold">
                         {d.dayLabel}
-                        {d.isHoliday ? '假' : ''}
+                        {!d.isPrevCycle && d.isHoliday ? '假' : ''}
                       </div>
                     </th>
                   );
@@ -326,7 +343,7 @@ export const ScheduleGridView: React.FC<ScheduleGridViewProps> = ({
                       </div>
                     </td>
 
-                    {days.map((d) => {
+                    {days.map((d, idx) => {
                       const k = cellKey(nurse.id, d.date);
                       const cell = grid[k];
                       const shift = cell?.shiftCode ? shiftsByCode[cell.shiftCode] : undefined;
@@ -335,6 +352,8 @@ export const ScheduleGridView: React.FC<ScheduleGridViewProps> = ({
                       const hasError = errs && errs.some((e) => e.severity === 'error');
                       const isWeekend =
                         d.dayOfWeek === 0 || d.dayOfWeek === 6 || d.isHoliday;
+                      const isPrevBoundary =
+                        d.isPrevCycle && !days[idx + 1]?.isPrevCycle;
 
                       return (
                         <td
@@ -342,14 +361,22 @@ export const ScheduleGridView: React.FC<ScheduleGridViewProps> = ({
                           onClick={() => handleCellClick(nurse.id, d.date)}
                           title={
                             errs?.map((e) => e.message).join('\n') ||
-                            `${nurse.name} ${d.month}/${d.dayOfMonth}`
+                            `${nurse.name} ${d.month}/${d.dayOfMonth}${d.isPrevCycle ? ' (上期參考)' : ''}`
                           }
                           className={`p-0.5 border-r border-slate-200 text-center cursor-pointer select-none transition ${
-                            isWeekend ? 'bg-rose-50/30' : ''
+                            isPrevBoundary ? 'border-r-2 border-r-teal-600' : ''
+                          } ${
+                            d.isPrevCycle
+                              ? 'bg-slate-100/90'
+                              : isWeekend
+                                ? 'bg-rose-50/30'
+                                : ''
                           }`}
                         >
                           <div
                             className={`relative h-8 rounded flex items-center justify-center font-semibold border transition ${
+                              d.isPrevCycle ? 'opacity-80' : ''
+                            } ${
                               theme
                                 ? `${theme.bg} ${theme.text} ${theme.border}`
                                 : 'bg-white border-dashed border-slate-200 text-slate-300 hover:border-slate-400'
@@ -402,7 +429,21 @@ export const ScheduleGridView: React.FC<ScheduleGridViewProps> = ({
                 <td className="sticky left-0 z-10 bg-slate-100 px-3 py-2 font-semibold text-slate-700 border-r border-slate-200">
                   人力檢核
                 </td>
-                {days.map((d) => {
+                {days.map((d, idx) => {
+                  const isPrevBoundary =
+                    d.isPrevCycle && !days[idx + 1]?.isPrevCycle;
+                  if (d.isPrevCycle) {
+                    return (
+                      <td
+                        key={d.date}
+                        className={`px-0.5 py-1.5 text-center border-r border-slate-200 bg-slate-200/60 text-slate-500 text-[9px] align-middle ${
+                          isPrevBoundary ? 'border-r-2 border-r-teal-600' : ''
+                        }`}
+                      >
+                        上期
+                      </td>
+                    );
+                  }
                   const summary = dailySummaries[d.date];
                   const ok = summary?.isSatisfied ?? false;
                   return (

@@ -30,13 +30,37 @@ export function generateCycleDays(
   year: number,
   month: number,
   cycleStartDay = 21,
-  nationalHolidays: string[] = []
+  nationalHolidays: string[] = [],
+  prevCycleDaysCount = 5
 ): CycleDay[] {
   const holidaySet = new Set(nationalHolidays);
   const startDate = new Date(year, month - 1, cycleStartDay);
   const endDate = new Date(year, month, cycleStartDay - 1);
 
   const days: CycleDay[] = [];
+
+  if (prevCycleDaysCount > 0) {
+    const prevStart = new Date(startDate);
+    prevStart.setDate(prevStart.getDate() - prevCycleDaysCount);
+    const prevCursor = new Date(prevStart);
+    while (prevCursor < startDate) {
+      const iso = formatDateISO(prevCursor);
+      const dow = prevCursor.getDay();
+      days.push({
+        date: iso,
+        dayOfMonth: prevCursor.getDate(),
+        month: prevCursor.getMonth() + 1,
+        year: prevCursor.getFullYear(),
+        dayOfWeek: dow,
+        dayLabel: DAY_LABELS[dow],
+        dayType: getDayType(dow),
+        isHoliday: holidaySet.has(iso),
+        isPrevCycle: true,
+      });
+      prevCursor.setDate(prevCursor.getDate() + 1);
+    }
+  }
+
   const cursor = new Date(startDate);
   while (cursor <= endDate) {
     const iso = formatDateISO(cursor);
@@ -50,6 +74,7 @@ export function generateCycleDays(
       dayLabel: DAY_LABELS[dow],
       dayType: getDayType(dow),
       isHoliday: holidaySet.has(iso),
+      isPrevCycle: false,
     });
     cursor.setDate(cursor.getDate() + 1);
   }
@@ -59,6 +84,7 @@ export function generateCycleDays(
 export function getDefaultCycleTargetOffDays(days: CycleDay[]): number {
   let count = 0;
   for (const d of days) {
+    if (d.isPrevCycle) continue;
     if (d.dayOfWeek === 0 || d.dayOfWeek === 6 || d.isHoliday) {
       count += 1;
     }

@@ -41,6 +41,8 @@ export function App() {
   }, [persisted]);
 
   const cycleKey = `${cycleYearMonth.year}-${String(cycleYearMonth.month).padStart(2, '0')}`;
+  const prevCycleDate = new Date(cycleYearMonth.year, cycleYearMonth.month - 2, 1);
+  const prevCycleKey = `${prevCycleDate.getFullYear()}-${String(prevCycleDate.getMonth() + 1).padStart(2, '0')}`;
 
   const days = useMemo(
     () =>
@@ -48,7 +50,8 @@ export function App() {
         cycleYearMonth.year,
         cycleYearMonth.month,
         persisted.constraints.cycleStartDay,
-        persisted.constraints.nationalHolidays
+        persisted.constraints.nationalHolidays,
+        5
       ),
     [
       cycleYearMonth.year,
@@ -58,7 +61,26 @@ export function App() {
     ]
   );
 
-  const currentGrid: ScheduleGrid = persisted.gridsByCycle[cycleKey] || {};
+  const currentCycleDays = useMemo(
+    () => days.filter((d) => !d.isPrevCycle),
+    [days]
+  );
+
+  const currentGrid: ScheduleGrid = useMemo(() => {
+    const raw = persisted.gridsByCycle[cycleKey] || {};
+    const prevRaw = persisted.gridsByCycle[prevCycleKey] || {};
+    const merged: ScheduleGrid = { ...raw };
+    for (const d of days) {
+      if (!d.isPrevCycle) continue;
+      for (const n of persisted.nurses) {
+        const k = cellKey(n.id, d.date);
+        if (!merged[k] && prevRaw[k]) {
+          merged[k] = prevRaw[k];
+        }
+      }
+    }
+    return merged;
+  }, [persisted.gridsByCycle, persisted.nurses, cycleKey, prevCycleKey, days]);
 
   const validation = useMemo(
     () =>
@@ -134,10 +156,16 @@ export function App() {
     setGridForCurrentCycle(result.grid);
   };
 
+  const prevCycleDateSet = useMemo(
+    () => new Set(days.filter((d) => d.isPrevCycle).map((d) => d.date)),
+    [days]
+  );
+
   const handleClearUnlocked = () => {
     const next: ScheduleGrid = {};
     for (const [k, cell] of Object.entries(currentGrid)) {
-      if (cell.isPreRequest || cell.isLocked) {
+      const datePart = k.split('__')[1];
+      if (cell.isPreRequest || cell.isLocked || (datePart && prevCycleDateSet.has(datePart))) {
         next[k] = cell;
       }
     }
@@ -147,7 +175,7 @@ export function App() {
   const handleExportExcel = () => {
     exportScheduleToExcel(
       cycleKey,
-      days,
+      currentCycleDays,
       persisted.nurses,
       currentGrid,
       persisted.shifts,
@@ -162,8 +190,8 @@ export function App() {
     });
   };
 
-  const firstDay = days[0];
-  const lastDay = days[days.length - 1];
+  const firstDay = currentCycleDays[0];
+  const lastDay = currentCycleDays[currentCycleDays.length - 1];
   const defaultOffCount = getDefaultCycleTargetOffDays(days);
 
   return (
@@ -201,7 +229,7 @@ export function App() {
               </div>
               <div className="text-[11px] text-slate-500">
                 {firstDay?.month}/{firstDay?.dayOfMonth} ～ {lastDay?.month}/
-                {lastDay?.dayOfMonth}（共 {days.length} 天・建議休{' '}
+                {lastDay?.dayOfMonth}（共 {currentCycleDays.length} 天・含上期前5天・建議休{' '}
                 {persisted.constraints.offDaysMode === 'fixed'
                   ? persisted.constraints.fixedOffDays
                   : defaultOffCount}{' '}
